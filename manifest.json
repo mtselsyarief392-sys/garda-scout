@@ -1,0 +1,15 @@
+{
+  "name": "Garda Scout Competition - Live Score",
+  "short_name": "Garda Scout",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#241409",
+  "theme_color": "#241409",
+  "icons": [
+    {
+      "src": "logo2.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
+}
