@@ -5,6 +5,11 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>Garda Scout Competition - Live Score</title>
   <link rel="icon" type="image/png" href="logo2.png" />
+  <link rel="apple-touch-icon" href="logo2.png" />
+  <link rel="manifest" href="manifest.json" />
+  <meta name="theme-color" content="#241409" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <script src="https://cdn.tailwindcss.com"></script>
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <style>
@@ -218,7 +223,6 @@
 <div id="loginModal" class="fixed inset-0 bg-[#241409]/75 backdrop-blur-sm z-50 hidden flex items-center justify-center p-4">
   <div class="bg-white w-full max-w-sm rounded-3xl p-6 shadow-2xl border border-amber-300 space-y-4">
     <div class="text-center">
-      <!-- Bingkai Bulat Putih Lencana untuk logo2.png -->
       <div class="w-16 h-16 bg-white rounded-full flex items-center justify-center mx-auto mb-2 p-1.5 border-2 border-amber-400 shadow">
         <img src="logo2.png" alt="Logo" onerror="this.style.display='none'; this.nextElementSibling.style.display='block';" class="w-full h-full object-contain" />
         <span class="hidden text-2xl">🔐</span>
@@ -255,6 +259,13 @@
 <script>
   // URL GOOGLE APPS SCRIPT (/exec) MILIKMU SUDAH TERTANAM OTOMATIS:
   const API_URL = "https://script.google.com/macros/s/AKfycbyFLnQBMvs_fivPwEeo3YCvq6mwMV9-gpfg-zG7ulla7JprKsnsvxaI7isQ2upJb7rx/exec";
+
+  // Registrasi Service Worker PWA
+  if ("serviceWorker" in navigator) {
+    window.addEventListener("load", () => {
+      navigator.serviceWorker.register("sw.js").catch(() => {});
+    });
+  }
 
   let appData = null;
   let currentLevel = "SD";
@@ -367,21 +378,18 @@
     const top3 = list[2] || { nama: "-", totalPoin: 0 };
 
     podium.innerHTML = `
-      <!-- Juara 2 -->
       <div class="bg-stone-100 rounded-2xl p-2.5 text-center border border-stone-200">
         <div class="text-xl mb-1">🥈</div>
         <div class="text-[10px] font-extrabold text-stone-500">JUARA 2</div>
         <div class="text-[11px] font-extrabold text-[#241409] line-clamp-2 min-h-[30px] flex items-center justify-center mt-0.5">${top2.totalPoin > 0 ? top2.nama : "-"}</div>
         <div class="mt-1.5 inline-block bg-stone-700 text-white text-[10px] font-extrabold px-2 py-0.5 rounded-full">${top2.totalPoin} pt</div>
       </div>
-      <!-- Juara 1 -->
       <div class="bg-gradient-to-b from-[#241409] to-[#3D2314] rounded-2xl p-3 text-center border-2 border-amber-400 shadow-md -mt-2">
         <div class="text-2xl mb-1">🥇</div>
         <div class="text-[10px] font-extrabold text-amber-400">JUARA UMUM 1</div>
         <div class="text-xs font-extrabold text-white line-clamp-2 min-h-[32px] flex items-center justify-center mt-0.5">${top1.totalPoin > 0 ? top1.nama : "-"}</div>
         <div class="mt-1.5 inline-block gold-gradient text-[#241409] text-[11px] font-extrabold px-2.5 py-0.5 rounded-full shadow">${top1.totalPoin} pt</div>
       </div>
-      <!-- Juara 3 -->
       <div class="bg-amber-50 rounded-2xl p-2.5 text-center border border-amber-200">
         <div class="text-xl mb-1">🥉</div>
         <div class="text-[10px] font-extrabold text-amber-800">JUARA 3</div>
@@ -506,7 +514,6 @@
     `;
   }
 
-  // --- MODAL TRANSPARANSI RINCIAN ITEM SEMUA JURI ---
   function openJudgeDetailModal(schoolIdx) {
     if (currentBranch === "CCM") return;
     const lvlData = appData[currentLevel];
