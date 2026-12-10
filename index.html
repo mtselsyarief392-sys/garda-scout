@@ -1,1 +1,879 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Garda Scout Competition - Live Score</title>
+  <link rel="icon" type="image/png" href="logo2.png" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --scout-dark: #241409;
+      --scout-brown: #3D2314;
+      --scout-gold: #F59E0B;
+      --scout-gold-light: #FBBF24;
+      --scout-cream: #FAF6F0;
+      --scout-red: #DC2626;
+    }
+    body {
+      font-family: 'Plus Jakarta Sans', sans-serif;
+      background-color: #EFE9E0;
+      color: #241409;
+      -webkit-tap-highlight-color: transparent;
+      padding-bottom: 88px;
+    }
+    .app-shell {
+      max-width: 480px;
+      margin: 0 auto;
+      min-height: 100vh;
+      background: var(--scout-cream);
+      box-shadow: 0 0 45px rgba(36, 20, 9, 0.14);
+      position: relative;
+    }
+    .scout-header {
+      background: linear-gradient(145deg, #1C0F07 0%, #361E10 55%, #4A2916 100%);
+      border-bottom: 2px solid rgba(245, 158, 11, 0.35);
+    }
+    .gold-gradient {
+      background: linear-gradient(135deg, #FBBF24 0%, #D97706 100%);
+    }
+    .logo-glow {
+      filter: drop-shadow(0 4px 14px rgba(251, 191, 36, 0.28));
+    }
+    .hide-scroll::-webkit-scrollbar { display: none; }
+    .hide-scroll { -ms-overflow-style: none; scrollbar-width: none; }
+    @keyframes pulse-dot {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.4; transform: scale(0.85); }
+    }
+    .live-dot { animation: pulse-dot 1.6s infinite ease-in-out; }
+    .card-press:active { transform: scale(0.97); transition: transform 0.1s; }
+  </style>
+</head>
+<body>
 
+<div class="app-shell">
+  <!-- TOP APP BAR -->
+  <header class="sticky top-0 z-30 scout-header text-white px-4 pt-3.5 pb-3.5 rounded-b-3xl shadow-xl">
+    <div class="flex items-center justify-between">
+      <div class="flex items-center gap-2.5">
+        <!-- Bingkai Bulat Putih Lencana untuk logo2.png -->
+        <div class="w-11 h-11 rounded-full bg-white p-1 flex items-center justify-center shadow-md border-2 border-amber-400 overflow-hidden shrink-0">
+          <img src="logo2.png" alt="Logo Garda" onerror="this.style.display='none'; this.nextElementSibling.style.display='block';" class="w-full h-full object-contain" />
+          <span class="hidden text-xl">⚜️</span>
+        </div>
+        <div>
+          <h1 class="text-sm font-extrabold tracking-tight text-amber-400 leading-none">GARDA SCOUT</h1>
+          <p class="text-[11px] text-amber-100/85 font-semibold mt-0.5">Competition • Live Scoreboard</p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2">
+        <span id="liveBadge" class="flex items-center gap-1.5 bg-red-600/25 border border-red-400/50 text-red-200 text-[10px] font-extrabold px-2.5 py-1 rounded-full">
+          <span class="w-2 h-2 rounded-full bg-red-400 live-dot"></span> LIVE
+        </span>
+        <button id="btnAuth" onclick="handleAuthClick()" class="bg-amber-500/20 hover:bg-amber-500/30 active:scale-95 text-amber-300 text-xs font-extrabold px-3 py-1.5 rounded-xl border border-amber-400/40 transition">
+          🔐 Operator
+        </button>
+      </div>
+    </div>
+
+    <!-- LEVEL SWITCHER (SD/MI vs SMP/MTs) -->
+    <div class="mt-3 grid grid-cols-2 gap-1.5 bg-black/40 p-1 rounded-2xl border border-amber-500/20">
+      <button id="btnLevelSD" onclick="setLevel('SD')" class="py-2 rounded-xl text-xs font-extrabold transition gold-gradient text-[#241409] shadow-md">
+        🎒 TINGKAT SD/MI
+      </button>
+      <button id="btnLevelSMP" onclick="setLevel('SMP')" class="py-2 rounded-xl text-xs font-extrabold transition text-amber-100/80 hover:text-white">
+        🏕️ TINGKAT SMP/MTs
+      </button>
+    </div>
+  </header>
+
+  <!-- STATUS BANNER OPERATOR -->
+  <div id="operatorBanner" class="hidden mx-4 mt-3 bg-[#3D2314] border border-amber-500/50 text-amber-200 px-3.5 py-2 rounded-2xl flex items-center justify-between shadow-sm">
+    <div class="flex items-center gap-2 text-xs font-extrabold">
+      <span>🛠️ MODE OPERATOR AKTIF</span>
+    </div>
+    <button onclick="logoutOperator()" class="text-[11px] bg-red-600 text-white px-2.5 py-1 rounded-lg font-extrabold shadow-sm">Keluar</button>
+  </div>
+
+  <!-- MAIN CONTENT AREA -->
+  <main id="mainContent" class="p-4 space-y-4">
+    <!-- Loading State -->
+    <div id="loadingBox" class="py-16 text-center space-y-3">
+      <div class="w-10 h-10 border-4 border-amber-600 border-t-transparent rounded-full animate-spin mx-auto"></div>
+      <p class="text-xs font-bold text-[#3D2314]/70">Memuat data papan skor...</p>
+    </div>
+
+    <!-- VIEW 1: KLASEMEN JUARA UMUM -->
+    <section id="viewJuaraUmum" class="hidden space-y-4">
+      <!-- HERO BANNER WITH LOGO 1 (TRANSPARENT PNG) -->
+      <div class="bg-gradient-to-b from-amber-100/80 via-white to-amber-50/70 rounded-3xl p-4 shadow-sm border border-amber-300/60 text-center relative overflow-hidden">
+        <div class="w-44 h-44 mx-auto flex items-center justify-center">
+          <img src="logo1.png" alt="Garda Scout Competition" onerror="this.parentElement.style.display='none'" class="w-full h-full object-contain logo-glow" />
+        </div>
+        <div class="mt-1 inline-flex items-center gap-1.5 bg-[#241409] text-amber-400 text-[10px] font-extrabold px-3 py-1 rounded-full shadow-sm">
+          <span>🏆 KLASEMEN SEMENTARA JUARA UMUM</span>
+        </div>
+        <p id="lastUpdateText" class="text-[10px] text-[#3D2314]/60 font-semibold mt-1.5">Sinkronisasi otomatis</p>
+      </div>
+
+      <!-- Top 3 Podium Card -->
+      <div class="bg-white rounded-3xl p-4 shadow-sm border border-amber-200/70">
+        <div class="flex items-center justify-between mb-3">
+          <h2 class="text-xs font-extrabold uppercase tracking-wider text-[#3D2314]">🎖️ Podium Top 3</h2>
+          <span class="text-[10px] font-bold text-amber-700 bg-amber-100 px-2 py-0.5 rounded-full">Tingkat <span id="podiumLevelLabel">SD/MI</span></span>
+        </div>
+        <div id="podiumContainer" class="grid grid-cols-3 gap-2 items-end pt-2"></div>
+      </div>
+
+      <!-- Full Standings Table -->
+      <div class="bg-white rounded-3xl shadow-sm border border-amber-200/70 overflow-hidden">
+        <div class="px-4 py-3 bg-[#241409] text-white flex items-center justify-between">
+          <h3 class="text-xs font-extrabold text-amber-400">Klasemen Lengkap</h3>
+          <span class="text-[10px] text-amber-100/80 font-semibold">J1=6pt • J2=3pt • J3=2pt</span>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse">
+            <thead>
+              <tr class="bg-amber-50 text-[10px] font-extrabold text-[#3D2314] uppercase border-b border-amber-200/70">
+                <th class="py-2.5 pl-3 pr-1 text-center">#</th>
+                <th class="py-2.5 px-2">Pangkalan</th>
+                <th class="py-2.5 px-1 text-center">LKBB</th>
+                <th class="py-2.5 px-1 text-center">PIO</th>
+                <th class="py-2.5 px-1 text-center">TARI</th>
+                <th class="py-2.5 px-1 text-center">HK</th>
+                <th class="py-2.5 px-1 text-center">CCM</th>
+                <th class="py-2.5 pr-3 pl-1 text-center text-amber-700">POIN</th>
+              </tr>
+            </thead>
+            <tbody id="juaraUmumBody" class="divide-y divide-amber-100 text-xs"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- VIEW 2: CABANG LOMBA (ICON MENU + REKAP / INPUT OPERATOR) -->
+    <section id="viewCabang" class="hidden space-y-4">
+      <!-- App Icon Grid for 5 Branches -->
+      <div>
+        <p class="text-[11px] font-extrabold uppercase tracking-wider text-[#3D2314]/70 mb-2.5 px-1">Pilih Cabang Lomba</p>
+        <div class="grid grid-cols-5 gap-2">
+          <button onclick="selectBranch('LKBB')" id="icon-LKBB" class="branch-icon card-press flex flex-col items-center p-2 rounded-2xl bg-white border-2 border-amber-500 shadow-sm">
+            <div class="w-11 h-11 rounded-2xl bg-amber-100 text-amber-800 flex items-center justify-center text-xl mb-1">🎖️</div>
+            <span class="text-[10px] font-extrabold text-[#241409]">LKBB</span>
+          </button>
+          <button onclick="selectBranch('PIONERING')" id="icon-PIONERING" class="branch-icon card-press flex flex-col items-center p-2 rounded-2xl bg-white border border-amber-200/70">
+            <div class="w-11 h-11 rounded-2xl bg-emerald-100 text-emerald-800 flex items-center justify-center text-xl mb-1">🪢</div>
+            <span class="text-[10px] font-bold text-[#3D2314]">Pionering</span>
+          </button>
+          <button onclick="selectBranch('TARI')" id="icon-TARI" class="branch-icon card-press flex flex-col items-center p-2 rounded-2xl bg-white border border-amber-200/70">
+            <div class="w-11 h-11 rounded-2xl bg-rose-100 text-rose-800 flex items-center justify-center text-xl mb-1">💃</div>
+            <span class="text-[10px] font-bold text-[#3D2314]">Tari</span>
+          </button>
+          <button onclick="selectBranch('HASTA_KARYA')" id="icon-HASTA_KARYA" class="branch-icon card-press flex flex-col items-center p-2 rounded-2xl bg-white border border-amber-200/70">
+            <div class="w-11 h-11 rounded-2xl bg-sky-100 text-sky-800 flex items-center justify-center text-xl mb-1">🎨</div>
+            <span class="text-[10px] font-bold text-[#3D2314]">H. Karya</span>
+          </button>
+          <button onclick="selectBranch('CCM')" id="icon-CCM" class="branch-icon card-press flex flex-col items-center p-2 rounded-2xl bg-white border border-amber-200/70">
+            <div class="w-11 h-11 rounded-2xl bg-purple-100 text-purple-800 flex items-center justify-center text-xl mb-1">🧠</div>
+            <span class="text-[10px] font-bold text-[#3D2314]">CCM</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Branch Content Container -->
+      <div id="branchContentArea" class="space-y-3"></div>
+    </section>
+
+    <!-- VIEW 3: RAPOR PANGKALAN (TRANSPARANSI PER SEKOLAH) -->
+    <section id="viewRapor" class="hidden space-y-4">
+      <div class="bg-white rounded-3xl p-4 shadow-sm border border-amber-200/70">
+        <label class="block text-xs font-extrabold text-[#241409] mb-2">🔍 Cek Rapor & Rincian Nilai Juri</label>
+        <select id="selectSchoolRapor" onchange="renderRaporPangkalan()" class="w-full bg-amber-50/70 border border-amber-300 rounded-2xl px-3.5 py-3 text-xs font-extrabold text-[#241409] focus:outline-none focus:border-amber-600"></select>
+      </div>
+      <div id="raporDetailContainer" class="space-y-3"></div>
+    </section>
+  </main>
+
+  <!-- BOTTOM NAVIGATION BAR (MOBILE APP STYLE) -->
+  <nav class="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-[480px] bg-[#241409] text-white border-t border-amber-500/30 px-3 py-2 flex justify-around items-center z-40 rounded-t-2xl shadow-[0_-6px_25px_rgba(36,20,9,0.25)]">
+    <button onclick="switchTab('JUARA')" id="nav-JUARA" class="nav-btn flex flex-col items-center gap-0.5 text-amber-400 font-extrabold px-4 py-1 rounded-xl">
+      <span class="text-xl">🏆</span>
+      <span class="text-[10px]">Klasemen</span>
+    </button>
+    <button onclick="switchTab('CABANG')" id="nav-CABANG" class="nav-btn flex flex-col items-center gap-0.5 text-amber-100/50 font-semibold px-4 py-1 rounded-xl">
+      <span class="text-xl">📋</span>
+      <span id="navCabangLabel" class="text-[10px]">Cabang Lomba</span>
+    </button>
+    <button onclick="switchTab('RAPOR')" id="nav-RAPOR" class="nav-btn flex flex-col items-center gap-0.5 text-amber-100/50 font-semibold px-4 py-1 rounded-xl">
+      <span class="text-xl">📊</span>
+      <span class="text-[10px]">Rapor Juri</span>
+    </button>
+  </nav>
+</div>
+
+<!-- MODAL LOGIN OPERATOR -->
+<div id="loginModal" class="fixed inset-0 bg-[#241409]/75 backdrop-blur-sm z-50 hidden flex items-center justify-center p-4">
+  <div class="bg-white w-full max-w-sm rounded-3xl p-6 shadow-2xl border border-amber-300 space-y-4">
+    <div class="text-center">
+      <!-- Bingkai Bulat Putih Lencana untuk logo2.png -->
+      <div class="w-16 h-16 bg-white rounded-full flex items-center justify-center mx-auto mb-2 p-1.5 border-2 border-amber-400 shadow">
+        <img src="logo2.png" alt="Logo" onerror="this.style.display='none'; this.nextElementSibling.style.display='block';" class="w-full h-full object-contain" />
+        <span class="hidden text-2xl">🔐</span>
+      </div>
+      <h3 class="text-base font-extrabold text-[#241409]">Login Operator Rekap</h3>
+      <p class="text-xs text-[#3D2314]/70">Khusus panitia penginput nilai juri</p>
+    </div>
+    <div class="space-y-3">
+      <input type="text" id="loginUser" placeholder="Username" class="w-full px-4 py-3 rounded-2xl bg-amber-50/50 border border-amber-200 text-xs font-bold text-[#241409] focus:outline-none focus:border-amber-600" />
+      <input type="password" id="loginPass" placeholder="Password" class="w-full px-4 py-3 rounded-2xl bg-amber-50/50 border border-amber-200 text-xs font-bold text-[#241409] focus:outline-none focus:border-amber-600" />
+    </div>
+    <p id="loginError" class="text-xs text-red-600 font-bold text-center hidden"></p>
+    <div class="grid grid-cols-2 gap-2 pt-1">
+      <button onclick="closeLoginModal()" class="py-3 rounded-2xl bg-stone-100 text-stone-700 text-xs font-extrabold">Batal</button>
+      <button onclick="submitLogin()" id="btnSubmitLogin" class="py-3 rounded-2xl gold-gradient text-[#241409] text-xs font-extrabold shadow-md">Masuk</button>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL TRANSPARANSI DETAIL JURI PER PANGKALAN -->
+<div id="detailModal" class="fixed inset-0 bg-[#241409]/75 backdrop-blur-sm z-50 hidden flex items-end sm:items-center justify-center">
+  <div class="bg-white w-full max-w-[480px] max-h-[85vh] rounded-t-3xl sm:rounded-3xl p-5 shadow-2xl border-t-2 border-amber-400 flex flex-col">
+    <div class="flex items-center justify-between pb-3 border-b border-amber-100">
+      <div>
+        <h3 id="detailModalTitle" class="text-sm font-extrabold text-[#241409]">Rincian Nilai Juri</h3>
+        <p id="detailModalSub" class="text-[11px] text-[#3D2314]/70"></p>
+      </div>
+      <button onclick="closeDetailModal()" class="w-8 h-8 rounded-full bg-amber-100 text-[#241409] font-extrabold text-sm">✕</button>
+    </div>
+    <div id="detailModalBody" class="overflow-y-auto py-3 space-y-3 text-xs"></div>
+  </div>
+</div>
+
+<script>
+  // URL GOOGLE APPS SCRIPT (/exec) MILIKMU SUDAH TERTANAM OTOMATIS:
+  const API_URL = "https://script.google.com/macros/s/AKfycbyFLnQBMvs_fivPwEeo3YCvq6mwMV9-gpfg-zG7ulla7JprKsnsvxaI7isQ2upJb7rx/exec";
+
+  let appData = null;
+  let currentLevel = "SD";
+  let currentTab = "JUARA";
+  let currentBranch = "LKBB";
+  let operatorToken = localStorage.getItem("garda_token") || null;
+  let selectedOpJudge = 1;
+  let selectedOpSchoolIdx = 0;
+
+  window.addEventListener("DOMContentLoaded", () => {
+    updateAuthUI();
+    fetchData(true);
+    setInterval(() => {
+      if (!operatorToken) fetchData(false);
+    }, 12000);
+  });
+
+  async function fetchData(showLoader = false) {
+    if (showLoader) document.getElementById("loadingBox").classList.remove("hidden");
+    try {
+      const res = await fetch(`${API_URL}?action=getAll`);
+      const json = await res.json();
+      if (json.status === "ok") {
+        appData = json.data;
+        document.getElementById("loadingBox").classList.add("hidden");
+        const now = new Date();
+        document.getElementById("lastUpdateText").textContent = `Live Update • Pukul ${now.getHours().toString().padStart(2,'0')}:${now.getMinutes().toString().padStart(2,'0')}:${now.getSeconds().toString().padStart(2,'0')}`;
+        populateSchoolDropdown();
+        renderCurrentView();
+      }
+    } catch (e) {
+      console.error(e);
+      document.getElementById("loadingBox").innerHTML = `<p class="text-xs text-red-600 font-bold">Gagal memuat data. Pastikan akses Apps Script sudah diatur ke "Siapa saja".</p>`;
+    }
+  }
+
+  function setLevel(lvl) {
+    currentLevel = lvl;
+    selectedOpSchoolIdx = 0;
+    document.getElementById("podiumLevelLabel").textContent = lvl === "SD" ? "SD/MI" : "SMP/MTs";
+    const btnSD = document.getElementById("btnLevelSD");
+    const btnSMP = document.getElementById("btnLevelSMP");
+    if (lvl === "SD") {
+      btnSD.className = "py-2 rounded-xl text-xs font-extrabold transition gold-gradient text-[#241409] shadow-md";
+      btnSMP.className = "py-2 rounded-xl text-xs font-extrabold transition text-amber-100/80 hover:text-white";
+    } else {
+      btnSMP.className = "py-2 rounded-xl text-xs font-extrabold transition gold-gradient text-[#241409] shadow-md";
+      btnSD.className = "py-2 rounded-xl text-xs font-extrabold transition text-amber-100/80 hover:text-white";
+    }
+    populateSchoolDropdown();
+    renderCurrentView();
+  }
+
+  function switchTab(tab) {
+    currentTab = tab;
+    ["JUARA", "CABANG", "RAPOR"].forEach(t => {
+      const btn = document.getElementById(`nav-${t}`);
+      if (t === tab) {
+        btn.classList.remove("text-amber-100/50", "font-semibold");
+        btn.classList.add("text-amber-400", "font-extrabold");
+      } else {
+        btn.classList.add("text-amber-100/50", "font-semibold");
+        btn.classList.remove("text-amber-400", "font-extrabold");
+      }
+    });
+    renderCurrentView();
+  }
+
+  function selectBranch(branch) {
+    currentBranch = branch;
+    selectedOpJudge = 1;
+    document.querySelectorAll(".branch-icon").forEach(el => {
+      el.classList.remove("border-2", "border-amber-500", "shadow-sm");
+      el.classList.add("border", "border-amber-200/70");
+    });
+    const activeEl = document.getElementById(`icon-${branch}`);
+    activeEl.classList.remove("border", "border-amber-200/70");
+    activeEl.classList.add("border-2", "border-amber-500", "shadow-sm");
+    renderBranchSection();
+  }
+
+  function renderCurrentView() {
+    if (!appData) return;
+    document.getElementById("viewJuaraUmum").classList.add("hidden");
+    document.getElementById("viewCabang").classList.add("hidden");
+    document.getElementById("viewRapor").classList.add("hidden");
+
+    if (currentTab === "JUARA") {
+      document.getElementById("viewJuaraUmum").classList.remove("hidden");
+      renderJuaraUmum();
+    } else if (currentTab === "CABANG") {
+      document.getElementById("viewCabang").classList.remove("hidden");
+      renderBranchSection();
+    } else if (currentTab === "RAPOR") {
+      document.getElementById("viewRapor").classList.remove("hidden");
+      renderRaporPangkalan();
+    }
+  }
+
+  // =========================================================================
+  // 1. RENDER KLASEMEN JUARA UMUM
+  // =========================================================================
+  function renderJuaraUmum() {
+    const list = appData[currentLevel].juaraUmum;
+    const podium = document.getElementById("podiumContainer");
+    const tbody = document.getElementById("juaraUmumBody");
+
+    const top1 = list[0] || { nama: "-", totalPoin: 0 };
+    const top2 = list[1] || { nama: "-", totalPoin: 0 };
+    const top3 = list[2] || { nama: "-", totalPoin: 0 };
+
+    podium.innerHTML = `
+      <!-- Juara 2 -->
+      <div class="bg-stone-100 rounded-2xl p-2.5 text-center border border-stone-200">
+        <div class="text-xl mb-1">🥈</div>
+        <div class="text-[10px] font-extrabold text-stone-500">JUARA 2</div>
+        <div class="text-[11px] font-extrabold text-[#241409] line-clamp-2 min-h-[30px] flex items-center justify-center mt-0.5">${top2.totalPoin > 0 ? top2.nama : "-"}</div>
+        <div class="mt-1.5 inline-block bg-stone-700 text-white text-[10px] font-extrabold px-2 py-0.5 rounded-full">${top2.totalPoin} pt</div>
+      </div>
+      <!-- Juara 1 -->
+      <div class="bg-gradient-to-b from-[#241409] to-[#3D2314] rounded-2xl p-3 text-center border-2 border-amber-400 shadow-md -mt-2">
+        <div class="text-2xl mb-1">🥇</div>
+        <div class="text-[10px] font-extrabold text-amber-400">JUARA UMUM 1</div>
+        <div class="text-xs font-extrabold text-white line-clamp-2 min-h-[32px] flex items-center justify-center mt-0.5">${top1.totalPoin > 0 ? top1.nama : "-"}</div>
+        <div class="mt-1.5 inline-block gold-gradient text-[#241409] text-[11px] font-extrabold px-2.5 py-0.5 rounded-full shadow">${top1.totalPoin} pt</div>
+      </div>
+      <!-- Juara 3 -->
+      <div class="bg-amber-50 rounded-2xl p-2.5 text-center border border-amber-200">
+        <div class="text-xl mb-1">🥉</div>
+        <div class="text-[10px] font-extrabold text-amber-800">JUARA 3</div>
+        <div class="text-[11px] font-extrabold text-[#241409] line-clamp-2 min-h-[30px] flex items-center justify-center mt-0.5">${top3.totalPoin > 0 ? top3.nama : "-"}</div>
+        <div class="mt-1.5 inline-block bg-amber-800 text-white text-[10px] font-extrabold px-2 py-0.5 rounded-full">${top3.totalPoin} pt</div>
+      </div>
+    `;
+
+    const badgePoin = (p) => {
+      if (p === 6) return `<span class="inline-block w-5 h-5 leading-5 rounded-full gold-gradient text-[#241409] font-extrabold text-[10px] shadow-sm">6</span>`;
+      if (p === 3) return `<span class="inline-block w-5 h-5 leading-5 rounded-full bg-stone-300 text-stone-900 font-extrabold text-[10px]">3</span>`;
+      if (p === 2) return `<span class="inline-block w-5 h-5 leading-5 rounded-full bg-amber-200 text-amber-950 font-extrabold text-[10px]">2</span>`;
+      return `<span class="text-stone-300 text-[10px]">0</span>`;
+    };
+
+    tbody.innerHTML = list.map((row, i) => `
+      <tr class="${i < 3 && row.totalPoin > 0 ? 'bg-amber-50/70' : ''}">
+        <td class="py-2.5 pl-3 pr-1 text-center font-extrabold text-[#3D2314]/70">${row.peringkat}</td>
+        <td class="py-2.5 px-2 font-extrabold text-[#241409]">${row.nama}</td>
+        <td class="py-2.5 px-1 text-center">${badgePoin(row.lkbb)}</td>
+        <td class="py-2.5 px-1 text-center">${badgePoin(row.pionering)}</td>
+        <td class="py-2.5 px-1 text-center">${badgePoin(row.tari)}</td>
+        <td class="py-2.5 px-1 text-center">${badgePoin(row.hastakarya)}</td>
+        <td class="py-2.5 px-1 text-center">${badgePoin(row.ccm)}</td>
+        <td class="py-2.5 pr-3 pl-1 text-center font-extrabold text-amber-700">${row.totalPoin}</td>
+      </tr>
+    `).join("");
+  }
+
+  // =========================================================================
+  // 2. RENDER CABANG LOMBA
+  // =========================================================================
+  function renderBranchSection() {
+    const container = document.getElementById("branchContentArea");
+    if (operatorToken) {
+      renderOperatorInputForm(container);
+    } else {
+      renderPublicBranchBoard(container);
+    }
+  }
+
+  function renderPublicBranchBoard(container) {
+    const lvlData = appData[currentLevel];
+    let rows = [];
+
+    if (currentBranch === "CCM") {
+      rows = lvlData.CCM.map((r, idx) => ({
+        idx,
+        noUrut: r[0],
+        nama: r[1],
+        nilaiAkhir: r[2] === "" ? null : Number(r[2]),
+        ranking: r[3] === "" ? 999 : Number(r[3]),
+        juriTotals: []
+      }));
+    } else if (currentBranch === "LKBB") {
+      const b = lvlData.LKBB;
+      const pelCol = b.rekapHeaders.indexOf("PELANGGARAN");
+      const naCol = b.rekapHeaders.indexOf("NILAI_AKHIR");
+      const rkCol = b.rekapHeaders.indexOf("RANKING");
+      rows = b.rekapRows.map((r, idx) => ({
+        idx,
+        noUrut: r[0],
+        nama: r[1],
+        juriTotals: b.judges.map(j => j.rows[idx][j.headers.length - 1]),
+        pelanggaran: r[pelCol] || 0,
+        nilaiAkhir: r[naCol] === "" ? null : Number(r[naCol]),
+        ranking: r[rkCol] === "" ? 999 : Number(r[rkCol])
+      }));
+    } else {
+      const b = lvlData[currentBranch];
+      const hasPel = b.rekapHeaders.includes("PELANGGARAN");
+      const pelCol = b.rekapHeaders.indexOf("PELANGGARAN");
+      const naCol = b.rekapHeaders.indexOf("NILAI_AKHIR");
+      const rkCol = b.rekapHeaders.indexOf("RANKING");
+      rows = b.rekapRows.map((r, idx) => ({
+        idx,
+        noUrut: r[0],
+        nama: r[1],
+        juriTotals: b.judges.map(j => j.rows[idx][5]),
+        pelanggaran: hasPel ? (r[pelCol] || 0) : null,
+        nilaiAkhir: r[naCol] === "" ? null : Number(r[naCol]),
+        ranking: r[rkCol] === "" ? 999 : Number(r[rkCol])
+      }));
+    }
+
+    const sorted = [...rows].sort((a, b) => a.ranking - b.ranking);
+
+    container.innerHTML = `
+      <div class="bg-white rounded-3xl p-4 shadow-sm border border-amber-200/70">
+        <div class="flex items-center justify-between mb-3">
+          <div>
+            <h3 class="text-sm font-extrabold text-[#241409]">Klasemen ${currentBranch.replace('_', ' ')}</h3>
+            <p class="text-[11px] text-[#3D2314]/65">Ketuk nama pangkalan untuk rincian nilai tiap juri</p>
+          </div>
+          <span class="text-[10px] font-extrabold bg-[#241409] text-amber-400 px-2.5 py-1 rounded-full">${currentLevel}</span>
+        </div>
+
+        <div class="space-y-2">
+          ${sorted.map(item => `
+            <div onclick="openJudgeDetailModal(${item.idx})" class="card-press p-3 rounded-2xl border ${item.ranking <= 3 && item.nilaiAkhir !== null ? 'bg-amber-50/80 border-amber-300' : 'bg-[#FAF6F0] border-amber-200/50'} flex items-center justify-between cursor-pointer">
+              <div class="flex items-center gap-3">
+                <div class="w-8 h-8 rounded-xl ${item.ranking === 1 && item.nilaiAkhir !== null ? 'gold-gradient text-[#241409]' : item.ranking === 2 && item.nilaiAkhir !== null ? 'bg-stone-300 text-stone-900' : item.ranking === 3 && item.nilaiAkhir !== null ? 'bg-amber-200 text-amber-950' : 'bg-white text-[#3D2314]/60 border border-amber-200'} flex items-center justify-center text-xs font-extrabold shadow-xs">
+                  ${item.nilaiAkhir !== null ? item.ranking : '-'}
+                </div>
+                <div>
+                  <div class="text-xs font-extrabold text-[#241409]">${item.nama}</div>
+                  <div class="text-[10px] text-[#3D2314]/70 mt-0.5">
+                    No. ${item.noUrut}
+                    ${item.juriTotals.length ? ' • ' + item.juriTotals.map((jt, ji) => `J${ji+1}: <b>${jt || 0}</b>`).join(' | ') : ''}
+                    ${item.pelanggaran ? ` • <span class="text-red-600 font-extrabold">Min: -${item.pelanggaran}</span>` : ''}
+                  </div>
+                </div>
+              </div>
+              <div class="text-right">
+                <div class="text-sm font-extrabold text-amber-700">${item.nilaiAkhir !== null ? Number(item.nilaiAkhir.toFixed(2)) : 'Belum'}</div>
+                ${currentBranch !== 'CCM' ? '<div class="text-[9px] text-[#3D2314] font-extrabold">Rincian Juri ›</div>' : ''}
+              </div>
+            </div>
+          `).join('')}
+        </div>
+      </div>
+    `;
+  }
+
+  // --- MODAL TRANSPARANSI RINCIAN ITEM SEMUA JURI ---
+  function openJudgeDetailModal(schoolIdx) {
+    if (currentBranch === "CCM") return;
+    const lvlData = appData[currentLevel];
+    const branchObj = lvlData[currentBranch];
+    const schoolName = branchObj.rekapRows[schoolIdx][1];
+    const noUrut = branchObj.rekapRows[schoolIdx][0];
+
+    document.getElementById("detailModalTitle").textContent = schoolName;
+    document.getElementById("detailModalSub").textContent = `No. Urut ${noUrut} • Rincian Nilai ${currentBranch.replace('_', ' ')} (${currentLevel})`;
+
+    let criteriaList = [];
+    if (currentBranch === "LKBB") {
+      const h = branchObj.judges[0].headers;
+      const nAba = branchObj.nAba;
+      for (let c = 2; c < 2 + nAba; c++) criteriaList.push({ label: h[c], col: c });
+      for (let c = 2 + nAba + 1; c < 2 + nAba + 4; c++) criteriaList.push({ label: h[c], col: c });
+      for (let c = 2 + nAba + 5; c < 2 + nAba + 7; c++) criteriaList.push({ label: h[c], col: c });
+    } else {
+      const h = branchObj.judges[0].headers;
+      for (let c = 2; c <= 4; c++) criteriaList.push({ label: h[c], col: c });
+    }
+
+    const nJudges = branchObj.judges.length;
+    let html = `
+      <table class="w-full text-left border-collapse">
+        <thead>
+          <tr class="bg-[#241409] text-[10px] font-extrabold text-amber-400">
+            <th class="p-2.5 rounded-tl-xl">Aspek Penilaian</th>
+            ${Array.from({length: nJudges}, (_, i) => `<th class="p-2.5 text-center ${i === nJudges-1 ? 'rounded-tr-xl' : ''}">Juri ${i+1}</th>`).join('')}
+          </tr>
+        </thead>
+        <tbody class="divide-y divide-amber-100">
+          ${criteriaList.map(crit => `
+            <tr>
+              <td class="p-2 font-semibold text-[#241409]">${crit.label}</td>
+              ${branchObj.judges.map(j => {
+                const v = j.rows[schoolIdx][crit.col];
+                return `<td class="p-2 text-center font-extrabold text-[#3D2314]">${v === "" ? "-" : v}</td>`;
+              }).join('')}
+            </tr>
+          `).join('')}
+          <tr class="bg-amber-100 font-extrabold text-[#241409]">
+            <td class="p-2.5">TOTAL PER JURI</td>
+            ${branchObj.judges.map(j => {
+              const tot = j.rows[schoolIdx][j.headers.length - 1];
+              return `<td class="p-2.5 text-center">${tot || 0}</td>`;
+            }).join('')}
+          </tr>
+        </tbody>
+      </table>
+    `;
+
+    document.getElementById("detailModalBody").innerHTML = html;
+    document.getElementById("detailModal").classList.remove("hidden");
+  }
+
+  function closeDetailModal() {
+    document.getElementById("detailModal").classList.add("hidden");
+  }
+
+  // =========================================================================
+  // 3. TAMPILAN OPERATOR (MOBILE APP INPUT FORM)
+  // =========================================================================
+  function renderOperatorInputForm(container) {
+    const lvlData = appData[currentLevel];
+    const schools = lvlData.CCM.map((r, i) => ({ idx: i, no: r[0], nama: r[1] }));
+    if (selectedOpSchoolIdx >= schools.length) selectedOpSchoolIdx = 0;
+
+    let nJudges = 0;
+    let hasPenalty = false;
+    if (currentBranch === "LKBB") { nJudges = 3; hasPenalty = true; }
+    else if (currentBranch === "PIONERING") { nJudges = 2; hasPenalty = true; }
+    else if (currentBranch === "TARI") { nJudges = 3; hasPenalty = false; }
+    else if (currentBranch === "HASTA_KARYA") { nJudges = 2; hasPenalty = false; }
+
+    let judgeTabsHtml = "";
+    if (currentBranch !== "CCM") {
+      judgeTabsHtml = `<div class="flex gap-1.5 overflow-x-auto hide-scroll pb-1">`;
+      for (let j = 1; j <= nJudges; j++) {
+        const active = selectedOpJudge === j;
+        judgeTabsHtml += `<button onclick="setOpJudge(${j})" class="flex-1 py-2 px-3 rounded-xl text-xs font-extrabold whitespace-nowrap ${active ? 'bg-[#241409] text-amber-400 shadow' : 'bg-[#FAF6F0] text-[#3D2314] border border-amber-200'}">Juri ${j}</button>`;
+      }
+      if (hasPenalty) {
+        const activeP = selectedOpJudge === "PENALTY";
+        judgeTabsHtml += `<button onclick="setOpJudge('PENALTY')" class="py-2 px-3 rounded-xl text-xs font-extrabold whitespace-nowrap ${activeP ? 'bg-red-600 text-white shadow' : 'bg-red-50 text-red-700 border border-red-200'}">⚠️ Pelanggaran</button>`;
+      }
+      judgeTabsHtml += `</div>`;
+    }
+
+    let fieldsHtml = "";
+    if (currentBranch === "CCM") {
+      const currentVal = lvlData.CCM[selectedOpSchoolIdx][2];
+      fieldsHtml = `
+        <div class="bg-[#FAF6F0] p-3.5 rounded-2xl border border-amber-200">
+          <label class="block text-xs font-extrabold text-[#241409] mb-1.5">Nilai Akhir Cerdas Cermat (CCM)</label>
+          <input type="number" inputmode="decimal" id="opInput_0" value="${currentVal}" placeholder="Contoh: 85" class="op-score-input w-full px-4 py-3 rounded-xl bg-white border border-amber-300 text-base font-extrabold text-[#241409] focus:outline-none focus:border-amber-600" />
+        </div>
+      `;
+    } else if (selectedOpJudge === "PENALTY") {
+      let currentPen = "";
+      if (currentBranch === "LKBB") {
+        const pelCol = lvlData.LKBB.rekapHeaders.indexOf("PELANGGARAN");
+        currentPen = lvlData.LKBB.rekapRows[selectedOpSchoolIdx][pelCol];
+      } else {
+        currentPen = lvlData.PIONERING.rekapRows[selectedOpSchoolIdx][6];
+      }
+      fieldsHtml = `
+        <div class="bg-red-50 p-3.5 rounded-2xl border border-red-200">
+          <label class="block text-xs font-extrabold text-red-800 mb-1">Pengurangan Nilai Pelanggaran (${currentBranch})</label>
+          <p class="text-[11px] text-red-600 mb-2">Isi angka pengurangan (misal: 10), atau kosongkan jika tidak ada.</p>
+          <input type="number" inputmode="decimal" id="opPenaltyInput" value="${currentPen}" placeholder="0" class="w-full px-4 py-3 rounded-xl bg-white border border-red-300 text-base font-extrabold text-red-700 focus:outline-none focus:border-red-600" />
+        </div>
+      `;
+    } else if (currentBranch === "LKBB") {
+      const b = lvlData.LKBB;
+      const jObj = b.judges[selectedOpJudge - 1];
+      const rowVals = jObj.rows[selectedOpSchoolIdx];
+      const h = jObj.headers;
+      const nAba = b.nAba;
+
+      let items = [];
+      for (let c = 2; c < 2 + nAba; c++) items.push({ group: "ABA-ABA DI TEMPAT", label: h[c], val: rowVals[c] });
+      for (let c = 2 + nAba + 1; c < 2 + nAba + 4; c++) items.push({ group: "YEL-YEL", label: h[c], val: rowVals[c] });
+      for (let c = 2 + nAba + 5; c < 2 + nAba + 7; c++) items.push({ group: "DANTON", label: h[c], val: rowVals[c] });
+
+      fieldsHtml = `<div class="space-y-2 max-h-[46vh] overflow-y-auto pr-1">`;
+      items.forEach((it, idx) => {
+        fieldsHtml += `
+          <div class="flex items-center justify-between bg-[#FAF6F0] px-3 py-2 rounded-xl border border-amber-200/70">
+            <div class="pr-2">
+              <div class="text-[9px] font-extrabold text-amber-700">${it.group}</div>
+              <div class="text-xs font-bold text-[#241409]">${idx + 1}. ${it.label}</div>
+            </div>
+            <input type="number" inputmode="decimal" id="opInput_${idx}" value="${it.val}" placeholder="0" class="op-score-input w-20 px-2.5 py-2 text-center rounded-xl bg-white border border-amber-300 text-sm font-extrabold text-[#241409] focus:outline-none focus:border-amber-600" />
+          </div>
+        `;
+      });
+      fieldsHtml += `</div>`;
+    } else {
+      const b = lvlData[currentBranch];
+      const jObj = b.judges[selectedOpJudge - 1];
+      const rowVals = jObj.rows[selectedOpSchoolIdx];
+      const h = jObj.headers;
+      fieldsHtml = `<div class="space-y-2.5">`;
+      for (let i = 0; i < 3; i++) {
+        fieldsHtml += `
+          <div class="flex items-center justify-between bg-[#FAF6F0] px-3.5 py-3 rounded-2xl border border-amber-200/70">
+            <div class="text-xs font-extrabold text-[#241409]">${i + 1}. ${h[2 + i]}</div>
+            <input type="number" inputmode="decimal" id="opInput_${i}" value="${rowVals[2 + i]}" placeholder="0" class="op-score-input w-24 px-3 py-2 text-center rounded-xl bg-white border border-amber-300 text-sm font-extrabold text-[#241409] focus:outline-none focus:border-amber-600" />
+          </div>
+        `;
+      }
+      fieldsHtml += `</div>`;
+    }
+
+    container.innerHTML = `
+      <div class="bg-white rounded-3xl p-4 shadow-sm border border-amber-300 space-y-3">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-extrabold text-[#241409] uppercase">Input Nilai • ${currentBranch.replace('_', ' ')} (${currentLevel})</span>
+          <span class="text-[10px] bg-amber-100 text-amber-900 font-extrabold px-2.5 py-0.5 rounded-full">Auto-Rekap</span>
+        </div>
+
+        <div>
+          <label class="block text-[11px] font-bold text-[#3D2314]/70 mb-1">Pilih Pangkalan Peserta:</label>
+          <select onchange="setOpSchool(this.value)" class="w-full bg-amber-50 border border-amber-400 rounded-2xl px-3.5 py-2.5 text-xs font-extrabold text-[#241409] focus:outline-none">
+            ${schools.map(s => `<option value="${s.idx}" ${s.idx === selectedOpSchoolIdx ? 'selected' : ''}>${s.no} - ${s.nama}</option>`).join('')}
+          </select>
+        </div>
+
+        ${judgeTabsHtml}
+
+        ${fieldsHtml}
+
+        <button onclick="saveOperatorScore()" id="btnSaveScore" class="w-full py-3.5 rounded-2xl gold-gradient text-[#241409] text-xs font-extrabold shadow-lg active:scale-98 transition">
+          💾 SIMPAN NILAI KE SERVER
+        </button>
+      </div>
+    `;
+  }
+
+  function setOpJudge(j) {
+    selectedOpJudge = j;
+    renderBranchSection();
+  }
+
+  function setOpSchool(idx) {
+    selectedOpSchoolIdx = Number(idx);
+    renderBranchSection();
+  }
+
+  async function saveOperatorScore() {
+    const btn = document.getElementById("btnSaveScore");
+    const oriText = btn.textContent;
+    btn.disabled = true;
+    btn.textContent = "⏳ Menyimpan ke Spreadsheet...";
+
+    const rowIndex = selectedOpSchoolIdx + 2;
+    let payload = {
+      action: "saveScore",
+      token: operatorToken,
+      level: currentLevel,
+      branch: currentBranch,
+      judge: selectedOpJudge,
+      rowIndex
+    };
+
+    if (selectedOpJudge === "PENALTY") {
+      payload.penalty = document.getElementById("opPenaltyInput").value;
+    } else {
+      const inputs = document.querySelectorAll(".op-score-input");
+      payload.scores = Array.from(inputs).map(inp => inp.value);
+    }
+
+    try {
+      const res = await fetch(API_URL, {
+        method: "POST",
+        body: JSON.stringify(payload)
+      });
+      const json = await res.json();
+      if (json.status === "ok") {
+        appData = json.data;
+        btn.textContent = "✅ TERSIMPAN!";
+        btn.classList.remove("gold-gradient", "text-[#241409]");
+        btn.classList.add("bg-emerald-600", "text-white");
+        setTimeout(() => {
+          renderBranchSection();
+        }, 800);
+      } else {
+        alert("Gagal menyimpan: " + json.message);
+        btn.disabled = false;
+        btn.textContent = oriText;
+      }
+    } catch (e) {
+      alert("Terjadi kesalahan koneksi saat menyimpan.");
+      btn.disabled = false;
+      btn.textContent = oriText;
+    }
+  }
+
+  // =========================================================================
+  // 4. RAPOR PANGKALAN (PER SEKOLAH)
+  // =========================================================================
+  function populateSchoolDropdown() {
+    if (!appData) return;
+    const sel = document.getElementById("selectSchoolRapor");
+    const list = appData[currentLevel].CCM;
+    sel.innerHTML = list.map((r, idx) => `<option value="${idx}">${r[0]} - ${r[1]}</option>`).join("");
+  }
+
+  function renderRaporPangkalan() {
+    if (!appData) return;
+    const idx = Number(document.getElementById("selectSchoolRapor").value || 0);
+    const lvlData = appData[currentLevel];
+    const schoolName = lvlData.CCM[idx][1];
+    const juRow = lvlData.juaraUmum.find(r => r.nama === schoolName) || { peringkat: "-", totalPoin: 0 };
+
+    const branches = [
+      { key: "LKBB", title: "🎖️ LKBB", rk: lvlData.LKBB.rekapRows[idx][lvlData.LKBB.rekapHeaders.indexOf("RANKING")], na: lvlData.LKBB.rekapRows[idx][lvlData.LKBB.rekapHeaders.indexOf("NILAI_AKHIR")] },
+      { key: "PIONERING", title: "🪢 Pionering", rk: lvlData.PIONERING.rekapRows[idx][8], na: lvlData.PIONERING.rekapRows[idx][7] },
+      { key: "TARI", title: "💃 Tari", rk: lvlData.TARI.rekapRows[idx][7], na: lvlData.TARI.rekapRows[idx][6] },
+      { key: "HASTA_KARYA", title: "🎨 Hasta Karya", rk: lvlData.HASTA_KARYA.rekapRows[idx][7], na: lvlData.HASTA_KARYA.rekapRows[idx][6] },
+      { key: "CCM", title: "🧠 Cerdas Cermat", rk: lvlData.CCM[idx][3], na: lvlData.CCM[idx][2] }
+    ];
+
+    document.getElementById("raporDetailContainer").innerHTML = `
+      <div class="bg-gradient-to-r from-[#241409] to-[#3D2314] text-white rounded-3xl p-4 shadow-md border border-amber-400/50 flex items-center justify-between">
+        <div>
+          <div class="text-[10px] font-extrabold uppercase text-amber-400">Peringkat Sementara Juara Umum</div>
+          <div class="text-base font-extrabold mt-0.5">${schoolName}</div>
+        </div>
+        <div class="text-right gold-gradient text-[#241409] px-3 py-2 rounded-2xl shadow">
+          <div class="text-xs font-extrabold">#${juRow.peringkat}</div>
+          <div class="text-[11px] font-extrabold">${juRow.totalPoin} Poin</div>
+        </div>
+      </div>
+
+      <div class="space-y-2.5">
+        ${branches.map(b => `
+          <div onclick="${b.key !== 'CCM' ? `currentBranch='${b.key}'; openJudgeDetailModal(${idx})` : ''}" class="card-press bg-white rounded-2xl p-3.5 border border-amber-200/70 shadow-sm flex items-center justify-between cursor-pointer">
+            <div>
+              <div class="text-xs font-extrabold text-[#241409]">${b.title}</div>
+              <div class="text-[11px] text-[#3D2314]/70 mt-0.5">Nilai Akhir: <b class="text-[#241409]">${b.na !== "" ? Number(Number(b.na).toFixed(2)) : "Belum dinilai"}</b></div>
+            </div>
+            <div class="text-right">
+              <span class="inline-block px-2.5 py-1 rounded-xl text-xs font-extrabold ${b.rk === 1 ? 'gold-gradient text-[#241409]' : b.rk === 2 ? 'bg-stone-200 text-stone-800' : b.rk === 3 ? 'bg-amber-200 text-amber-950' : 'bg-[#FAF6F0] text-stone-500'}">
+                ${b.rk !== "" ? 'Rank #' + b.rk : '-'}
+              </span>
+              ${b.key !== 'CCM' ? '<div class="text-[9px] text-amber-700 font-extrabold mt-1">Cek Nilai Juri ›</div>' : ''}
+            </div>
+          </div>
+        `).join('')}
+      </div>
+    `;
+  }
+
+  // =========================================================================
+  // 5. AUTHENTICATION OPERATOR
+  // =========================================================================
+  function handleAuthClick() {
+    if (operatorToken) {
+      switchTab("CABANG");
+    } else {
+      document.getElementById("loginModal").classList.remove("hidden");
+    }
+  }
+
+  function closeLoginModal() {
+    document.getElementById("loginModal").classList.add("hidden");
+    document.getElementById("loginError").classList.add("hidden");
+  }
+
+  async function submitLogin() {
+    const username = document.getElementById("loginUser").value.trim();
+    const password = document.getElementById("loginPass").value.trim();
+    const errEl = document.getElementById("loginError");
+    const btn = document.getElementById("btnSubmitLogin");
+
+    btn.disabled = true;
+    btn.textContent = "Memeriksa...";
+    errEl.classList.add("hidden");
+
+    try {
+      const res = await fetch(API_URL, {
+        method: "POST",
+        body: JSON.stringify({ action: "login", username, password })
+      });
+      const json = await res.json();
+      if (json.status === "ok") {
+        operatorToken = json.token;
+        localStorage.setItem("garda_token", operatorToken);
+        closeLoginModal();
+        updateAuthUI();
+        switchTab("CABANG");
+      } else {
+        errEl.textContent = json.message;
+        errEl.classList.remove("hidden");
+      }
+    } catch (e) {
+      errEl.textContent = "Gagal terhubung ke server.";
+      errEl.classList.remove("hidden");
+    } finally {
+      btn.disabled = false;
+      btn.textContent = "Masuk";
+    }
+  }
+
+  function logoutOperator() {
+    operatorToken = null;
+    localStorage.removeItem("garda_token");
+    updateAuthUI();
+    renderCurrentView();
+  }
+
+  function updateAuthUI() {
+    const banner = document.getElementById("operatorBanner");
+    const btnAuth = document.getElementById("btnAuth");
+    const navLabel = document.getElementById("navCabangLabel");
+    if (operatorToken) {
+      banner.classList.remove("hidden");
+      btnAuth.textContent = "🛠️ Input Nilai";
+      navLabel.textContent = "Input Nilai";
+    } else {
+      banner.classList.add("hidden");
+      btnAuth.textContent = "🔐 Operator";
+      navLabel.textContent = "Cabang Lomba";
+    }
+  }
+</script>
+</body>
+</html>
